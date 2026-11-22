@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+/* Dark mode is class-based (html.dark), toggled from the top bar. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+  Signal design tokens: monochrome, taken from the client's black-and-white logo.
+  ink / paper : near-black and near-white do almost all the work
+  accent      : pure white in dark mode, pure black in light mode (buttons, selection, charts)
+  status      : good / warn / bad stay in colour, reserved for meaning only
+*/
+:root {
+  --bg: #fafafa;
+  --surface: #ffffff;
+  --surface-2: #f3f3f3;
+  --border: #e5e5e5;
+  --border-strong: #d4d4d4;
+  --text: #0a0a0a;
+  --text-2: #525252;
+  --text-3: #8a8a8a;
+
+  --signal: #0a0a0a;
+  --signal-strong: #262626;
+  --signal-soft: #efefef;
+  --on-signal: #ffffff;
+
+  --good: #15803d;
+  --good-soft: #e7f5ec;
+  --warn: #b45309;
+  --warn-soft: #fbf1e3;
+  --bad: #c2261c;
+  --bad-soft: #fbe9e7;
+
+  --chart-1: #0a0a0a;
+  --chart-2: #a3a3a3;
+  --chart-3: #737373;
+  --chart-grid: #ececec;
+}
+
+.dark {
+  --bg: #000000;
+  --surface: #0c0c0c;
+  --surface-2: #171717;
+  --border: #242424;
+  --border-strong: #333333;
+  --text: #fafafa;
+  --text-2: #a3a3a3;
+  --text-3: #6b6b6b;
+
+  --signal: #fafafa;
+  --signal-strong: #ffffff;
+  --signal-soft: #1f1f1f;
+  --on-signal: #000000;
+
+  --good: #4ade80;
+  --good-soft: #0f2416;
+  --warn: #fbbf24;
+  --warn-soft: #2a2110;
+  --bad: #f87171;
+  --bad-soft: #2c1414;
+
+  --chart-1: #fafafa;
+  --chart-2: #4a4a4a;
+  --chart-3: #a3a3a3;
+  --chart-grid: #1f1f1f;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text);
+  --color-ink-2: var(--text-2);
+  --color-ink-3: var(--text-3);
+  --color-signal: var(--signal);
+  --color-signal-strong: var(--signal-strong);
+  --color-signal-soft: var(--signal-soft);
+  --color-on-signal: var(--on-signal);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "ss01", "cv11";
+}
+
+/* Numbers line up in tables and KPI cards */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Thin, quiet scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+/* Logo pulse used on the login screen */
+@keyframes signal-draw {
+  from {
+    stroke-dashoffset: 120;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.signal-draw {
+  stroke-dasharray: 120;
+  animation: signal-draw 1.6s ease-out forwards;
+}
+
+@keyframes signal-draw-long {
+  from {
+    stroke-dashoffset: 700;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.signal-draw-long {
+  stroke-dasharray: 700;
+  animation: signal-draw-long 2.2s ease-out forwards;
+}
+
+@keyframes blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.2;
+  }
+}
+.caret {
+  animation: blink 1s step-end infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signal-draw,
+  .signal-draw-long,
+  .caret {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}
