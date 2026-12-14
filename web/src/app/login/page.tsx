@@ -2,10 +2,20 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowRight, HardHat, LayoutDashboard, Lock, Mail, ShieldCheck } from "lucide-react";
+import { ArrowRight, HardHat, KeyRound, LayoutDashboard, Lock, Mail, ShieldCheck } from "lucide-react";
 import { Logo, LogoMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui";
 import { ThemeSwitch } from "@/components/theme-switch";
+import {
+  AuthError,
+  clearTokens,
+  currentUser,
+  loadAuthConfig,
+  resetPassword,
+  sendResetCode,
+  setNewPassword,
+  signInWithPassword,
+} from "@/lib/auth";
 import { num, pct, snapshot } from "@/lib/data";
 import { DEMO_USERS, useSession, type Role } from "@/lib/session";
 import { ROLE_HOME } from "@/components/shell/app-shell";
@@ -22,6 +32,16 @@ export default function LoginPage() {
   const router = useRouter();
   const [selected, setSelected] = useState<Role>("manager");
   const [email, setEmail] = useState(DEMO_USERS.manager.email);
+  /** cognito = real sign-in (set in backend/.env); preview = role picker */
+  const [mode, setMode] = useState<"checking" | "preview" | "cognito">("checking");
+
+  useEffect(() => {
+    let live = true;
+    void loadAuthConfig().then((c) => live && setMode(c.enabled ? "cognito" : "preview"));
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (ready && role) router.replace(ROLE_HOME[role]);
@@ -100,8 +120,15 @@ export default function LoginPage() {
             <Logo size={32} />
           </div>
           <h2 className="text-2xl font-semibold tracking-tight">Sign in</h2>
-          <p className="mt-1 text-sm text-ink-2">{snapshot.meta.plant} · sample workspace</p>
+          <p className="mt-1 text-sm text-ink-2">
+            {snapshot.meta.plant}
+            {mode === "preview" && " · preview workspace"}
+          </p>
 
+          {mode === "checking" && <div className="mt-8 h-40" aria-busy="true" />}
+          {mode === "cognito" && <CognitoSignIn />}
+          {mode === "preview" && (
+          <>
           <form
             className="mt-8 space-y-4"
             onSubmit={(e) => {
@@ -170,11 +197,187 @@ export default function LoginPage() {
           </form>
 
           <p className="mt-6 text-xs leading-relaxed text-ink-3">
-            Preview sign-in. Secure accounts with passwords, roles and company single sign-on arrive with the backend
-            release.
+            Preview sign-in: passwords are switched off on this backend. Set COGNITO_USER_POOL_ID and
+            COGNITO_CLIENT_ID in backend/.env to require real accounts.
           </p>
+          </>
+          )}
         </div>
       </section>
     </div>
+  );
+}
+
+/* ---------- Real sign-in (Amazon Cognito) ---------- */
+
+type Step = "signin" | "new-password" | "forgot" | "reset";
+
+function Field({
+  label,
+  icon: Icon,
+  ...input
+}: { label: string; icon: React.ComponentType<{ className?: string }> } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <label className="block">
+      <span className="text-xs font-medium text-ink-2">{label}</span>
+      <div className="mt-1.5 flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 focus-within:border-signal focus-within:ring-2 focus-within:ring-signal/20">
+        <Icon className="size-4 text-ink-3" />
+        <input {...input} className="w-full bg-transparent text-sm outline-none" />
+      </div>
+    </label>
+  );
+}
+
+function CognitoSignIn() {
+  const [step, setStep] = useState<Step>("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [newPassword, setNewPw] = useState("");
+  const [code, setCode] = useState("");
+  const [session, setSession] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    setInfo(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(e instanceof AuthError ? e.message : "Something went wrong. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Signed in: make sure the account has a role. The login page then moves on by itself. */
+  const afterSignIn = () => {
+    if (!currentUser()?.role) {
+      clearTokens();
+      throw new AuthError("Your account has no role yet. Ask a Signal admin to add you to a group.");
+    }
+  };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (step === "signin")
+      void run(async () => {
+        const r = await signInWithPassword(email, password);
+        if (r.done) afterSignIn();
+        else {
+          setSession(r.session);
+          setStep("new-password");
+          setInfo("Welcome! This is your first sign-in, so please choose your own password.");
+        }
+      });
+    else if (step === "new-password")
+      void run(async () => {
+        const r = await setNewPassword(email, newPassword, session);
+        if (r.done) afterSignIn();
+      });
+    else if (step === "forgot")
+      void run(async () => {
+        await sendResetCode(email);
+        setStep("reset");
+        setInfo("If that email has an account, a 6-digit code is on its way. Check your inbox.");
+      });
+    else
+      void run(async () => {
+        await resetPassword(email, code, newPassword);
+        setStep("signin");
+        setPassword("");
+        setInfo("Password changed. Sign in with your new password.");
+      });
+  };
+
+  return (
+    <form className="mt-8 space-y-4" onSubmit={submit}>
+      <Field
+        label="Work email"
+        icon={Mail}
+        type="email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        autoComplete="username"
+        required
+        disabled={step === "new-password" || step === "reset"}
+      />
+      {step === "signin" && (
+        <Field
+          label="Password"
+          icon={Lock}
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="current-password"
+          required
+        />
+      )}
+      {step === "reset" && (
+        <Field
+          label="Code from the email"
+          icon={KeyRound}
+          inputMode="numeric"
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          autoComplete="one-time-code"
+          required
+        />
+      )}
+      {(step === "new-password" || step === "reset") && (
+        <Field
+          label="New password"
+          icon={Lock}
+          type="password"
+          value={newPassword}
+          onChange={(e) => setNewPw(e.target.value)}
+          autoComplete="new-password"
+          minLength={8}
+          required
+        />
+      )}
+
+      {info && <p className="rounded-lg bg-signal-soft px-3 py-2 text-xs text-signal-strong">{info}</p>}
+      {error && (
+        <p role="alert" className="rounded-lg bg-bad-soft px-3 py-2 text-xs text-bad">
+          {error}
+        </p>
+      )}
+
+      <Button type="submit" size="lg" className="w-full" disabled={busy}>
+        {busy
+          ? "Please wait…"
+          : step === "signin"
+            ? "Sign in"
+            : step === "forgot"
+              ? "Send reset code"
+              : step === "reset"
+                ? "Change password"
+                : "Save password and sign in"}
+        {!busy && <ArrowRight className="size-4" />}
+      </Button>
+
+      <div className="flex justify-between text-xs">
+        {step === "signin" ? (
+          <button type="button" className="text-ink-2 hover:text-ink" onClick={() => (setStep("forgot"), setError(null), setInfo(null))}>
+            Forgot password?
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="text-ink-2 hover:text-ink"
+            onClick={() => (setStep("signin"), setError(null), setInfo(null))}
+          >
+            Back to sign in
+          </button>
+        )}
+      </div>
+
+      <p className="pt-2 text-xs leading-relaxed text-ink-3">
+        Accounts are created by your Signal admin. Your role (Admin, Manager or Operator) decides what you can see.
+      </p>
+    </form>
   );
 }

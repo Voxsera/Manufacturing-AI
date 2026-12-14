@@ -1,0 +1,31 @@
+# Secrets: never commit these (AWS keys, model settings, etc.)
+.env
+.env.*
+!.env.example
+*.pem
+.aws/
+
+# Python (backend)
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Local databases built from the workbook
+*.duckdb
+*.duckdb.wal
+
+# Terraform (infra)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!example.tfvars
+
+# OS / editor
+.DS_Store
+Thumbs.db
+
+# Local copy of the live plant file downloaded from S3
+backend/data_cache/

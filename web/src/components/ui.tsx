@@ -48,14 +48,17 @@ const TONES = {
 export function Badge({
   tone = "neutral",
   className,
+  title,
   children,
 }: {
   tone?: keyof typeof TONES;
   className?: string;
+  title?: string;
   children: React.ReactNode;
 }) {
   return (
     <span
+      title={title}
       className={cn(
         "inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[11px] font-medium",
         TONES[tone],

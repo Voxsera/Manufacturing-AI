@@ -1,0 +1,30 @@
+[project]
+name = "signal-api"
+version = "0.1.0"
+description = "Signal backend: loads plant data into DuckDB, validates it, calculates KPIs, and answers questions with Amazon Bedrock."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "duckdb>=1.2",
+    "pandas>=2.2",
+    "openpyxl>=3.1",
+    "boto3>=1.40",
+    "pydantic-settings>=2.6",
+    "pyjwt[crypto]>=2.9",
+    "python-multipart>=0.0.9",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "httpx>=0.28",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+filterwarnings = ["ignore:Using `httpx` with"]

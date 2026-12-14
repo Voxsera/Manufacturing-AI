@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, ChevronDown, Database } from "lucide-react";
+import { ArrowUp, ChevronDown, Database, ShieldCheck } from "lucide-react";
 import { LogoMark } from "@/components/brand/logo";
-import { askPreview, SUGGESTIONS, type Answer } from "@/lib/ask-preview";
+import { SUGGESTIONS, type Answer } from "@/lib/ask-preview";
+import { answerLabel, askSignal } from "@/lib/ask-api";
 import { cn } from "@/lib/utils";
 
 type Assistant = "production" | "quality" | "maintenance" | "materials";
@@ -22,6 +23,8 @@ interface Message {
   answer?: Answer;
   /** Characters revealed so far, for the typing effect */
   shown?: number;
+  /** True while waiting for the backend */
+  pending?: boolean;
 }
 
 /** Renders **bold** segments inside a paragraph. */
@@ -97,16 +100,19 @@ export default function AskPage() {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages]);
 
-  const ask = (question: string) => {
+  const ask = async (question: string) => {
     const q = question.trim();
     if (!q || busy) return;
     setInput("");
     setBusy(true);
     const userMsg: Message = { id: nextId.current++, role: "user", text: q };
-    const answer = askPreview(q);
-    const full = answer.text.join("\n\n");
     const botId = nextId.current++;
-    setMessages((m) => [...m, userMsg, { id: botId, role: "assistant", text: full, answer, shown: 0 }]);
+    setMessages((m) => [...m, userMsg, { id: botId, role: "assistant", text: "", pending: true }]);
+
+    // The backend finds the facts, the AI explains them, and every number is checked.
+    const answer = await askSignal(q);
+    const full = answer.text.join("\n\n");
+    setMessages((m) => m.map((x) => (x.id === botId ? { ...x, text: full, answer, shown: 0, pending: false } : x)));
 
     // Reveal the answer progressively, like a streamed response.
     let shown = 0;
@@ -160,7 +166,7 @@ export default function AskPage() {
               {SUGGESTIONS.map((s) => (
                 <button
                   key={s}
-                  onClick={() => ask(s)}
+                  onClick={() => void ask(s)}
                   className="rounded-lg border border-line bg-surface px-3 py-2.5 text-left text-sm text-ink-2 transition-colors hover:border-signal/50 hover:text-ink"
                 >
                   {s}
@@ -179,6 +185,12 @@ export default function AskPage() {
                 <div key={m.id} className="flex gap-3">
                   <LogoMark size={28} className="mt-0.5 shrink-0" />
                   <div className="min-w-0 flex-1">
+                    {m.pending && (
+                      <p className="flex items-center gap-2 text-sm text-ink-3">
+                        <span className="caret inline-block h-4 w-1.5 bg-signal align-middle" />
+                        Checking the plant records…
+                      </p>
+                    )}
                     <div className="space-y-2.5 text-sm leading-relaxed text-ink-2">
                       {m.text
                         .slice(0, m.shown ?? m.text.length)
@@ -203,6 +215,11 @@ export default function AskPage() {
                           </div>
                         )}
                         <Sources answer={m.answer} />
+                        <p className="mt-2 flex items-center gap-1.5 text-[11px] text-ink-3">
+                          {m.answer.mode === "ai" && <ShieldCheck className="size-3.5 text-good" />}
+                          {answerLabel(m.answer)}
+                          {m.answer.seconds !== undefined && ` · ${m.answer.seconds.toFixed(1)} s`}
+                        </p>
                       </>
                     )}
                   </div>
@@ -218,7 +235,7 @@ export default function AskPage() {
         className="mt-3"
         onSubmit={(e) => {
           e.preventDefault();
-          ask(input);
+          void ask(input);
         }}
       >
         <div className="flex items-end gap-2 rounded-xl border border-line-strong bg-surface p-2 focus-within:border-signal focus-within:ring-2 focus-within:ring-signal/20">
@@ -228,7 +245,7 @@ export default function AskPage() {
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
-                ask(input);
+                void ask(input);
               }
             }}
             rows={1}
@@ -245,7 +262,7 @@ export default function AskPage() {
             <ArrowUp className="size-4" />
           </button>
         </div>
-        <p className="mt-2 text-[11px] text-ink-3">Answers are computed from the sample data.</p>
+        <p className="mt-2 text-[11px] text-ink-3">Numbers are calculated from the plant records; the AI only puts them into words, and every number is checked.</p>
       </form>
     </div>
   );

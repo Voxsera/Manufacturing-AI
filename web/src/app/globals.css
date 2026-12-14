@@ -161,3 +161,19 @@ body {
     stroke-dasharray: none;
   }
 }
+
+/* Drill-down: each level slides down out of the row that was clicked. */
+@keyframes drill-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.drill-drop {
+  animation: drill-drop 0.18s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .drill-drop {
+    animation: none;
+  }
+}

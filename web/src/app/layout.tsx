@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { SessionProvider } from "@/lib/session";
+import { DataProvider } from "@/lib/live-data";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -23,7 +24,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-full bg-bg text-ink">
-        <SessionProvider>{children}</SessionProvider>
+        <SessionProvider>
+          <DataProvider>{children}</DataProvider>
+        </SessionProvider>
       </body>
     </html>
   );

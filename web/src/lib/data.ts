@@ -1,9 +1,10 @@
 /**
- * Data access for the frontend stage.
+ * Data access.
  *
- * Every number comes from src/data/snapshot.json, which data/build_snapshot.py
- * computes directly from the BIW workbook. In the backend stage these helpers
- * switch to the FastAPI endpoints; the screens do not change.
+ * Every number comes from the Signal backend (GET /api/snapshot), loaded once when the
+ * website opens by DataProvider (src/lib/live-data.tsx). Until then, or if the backend
+ * cannot be reached, the saved copy in src/data/snapshot.json is used, which
+ * data/build_snapshot.py computed from the same workbook. The screens do not change.
  */
 import raw from "@/data/snapshot.json";
 
@@ -179,7 +180,18 @@ export interface Snapshot {
   };
 }
 
-export const snapshot = raw as unknown as Snapshot;
+/** The data every screen reads. Starts as the saved copy; replaced by live data on load. */
+export const snapshot: Snapshot = structuredClone(raw) as unknown as Snapshot;
+
+/** Swap in the data the backend returned. Called only by DataProvider, before screens render. */
+export function applyLiveSnapshot(live: Snapshot) {
+  Object.assign(snapshot, live);
+}
+
+/** Go back to the saved copy (used when the backend cannot be reached). */
+export function applySavedSnapshot() {
+  Object.assign(snapshot, structuredClone(raw) as unknown as Snapshot);
+}
 
 export function getCell(id: string): Cell | undefined {
   return snapshot.cells.find((c) => c.id.toLowerCase() === id.toLowerCase());
@@ -294,9 +306,14 @@ export const KPI_DEFS: KpiDef[] = [
 
 /** Status of a KPI value against its target. Downtime is judged as a share of planned time. */
 export function kpiStatus(def: KpiDef, k: Kpis): "good" | "warn" | "bad" {
-  let v = def.value(k);
+  const v = def.value(k);
   if (v === null || v === undefined) return "warn";
-  if (def.key === "downtime") v = k.downtime_min / k.planned_min;
+  return valueStatus(def, def.key === "downtime" ? k.downtime_min / k.planned_min : v);
+}
+
+/** Status of a single value against a KPI's target (downtime as a share of planned time). */
+export function valueStatus(def: KpiDef, v: number | null | undefined): "good" | "warn" | "bad" {
+  if (v === null || v === undefined) return "warn";
   const t = def.target;
   if (def.direction === "higher") {
     if (v >= t) return "good";

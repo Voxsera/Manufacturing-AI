@@ -2,14 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { CircleCheck, Search, Upload } from "lucide-react";
+import { PlantDataUploads } from "@/components/plant-data-uploads";
 import { Badge, Card, CardHeader, PageHeader, Segmented } from "@/components/ui";
 import { formatTarget, KPI_DEFS, num, snapshot } from "@/lib/data";
 import { DEMO_USERS, ROLE_LABEL, type Role } from "@/lib/session";
 
-type Tab = "vault" | "checks" | "kpis" | "users";
+type Tab = "data" | "vault" | "checks" | "kpis" | "users";
 
 export default function AdminPage() {
-  const [tab, setTab] = useState<Tab>("vault");
+  const [tab, setTab] = useState<Tab>("data");
   const [query, setQuery] = useState("");
   const [dept, setDept] = useState("All");
 
@@ -59,12 +60,15 @@ export default function AdminPage() {
         onChange={setTab}
         ariaLabel="Admin section"
         options={[
+          { value: "data", label: "Plant data" },
           { value: "vault", label: "Data vault" },
           { value: "checks", label: "Validation" },
           { value: "kpis", label: "KPI definitions" },
           { value: "users", label: "Users" },
         ]}
       />
+
+      {tab === "data" && <PlantDataUploads />}
 
       {tab === "vault" && (
         <Card>
@@ -90,11 +94,11 @@ export default function AdminPage() {
               ))}
             </select>
             <button
-              disabled
-              title="CSV upload with automatic re-validation arrives with the backend"
-              className="inline-flex h-9 items-center gap-2 rounded-lg bg-signal px-3.5 text-sm font-medium text-on-signal opacity-50"
+              onClick={() => setTab("data")}
+              title="Upload a new workbook in the Plant data tab"
+              className="inline-flex h-9 items-center gap-2 rounded-lg bg-signal px-3.5 text-sm font-medium text-on-signal hover:bg-signal-strong"
             >
-              <Upload className="size-4" /> Upload CSV
+              <Upload className="size-4" /> Upload data
             </button>
           </div>
           <div className="max-h-[560px] overflow-auto">

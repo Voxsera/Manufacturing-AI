@@ -19,6 +19,7 @@ import { Badge, Segmented } from "@/components/ui";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { dateLabel, snapshot, type ShiftFilter } from "@/lib/data";
 import { DEMO_USERS, ROLE_LABEL, useSession, type Role } from "@/lib/session";
+import { useLiveData } from "@/lib/live-data";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -50,7 +51,8 @@ const SHIFTS: { value: ShiftFilter; label: string }[] = [
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { ready, role, shift, setShift, signOut } = useSession();
+  const { ready, role, email, name, shift, setShift, signOut } = useSession();
+  const { source } = useLiveData();
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -72,8 +74,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const user = DEMO_USERS[role];
+  // Signed in with Cognito: show the real person. Preview mode: the demo profile.
+  const user = email ? { name: name ?? email, email, title: ROLE_LABEL[role] } : DEMO_USERS[role];
   const { week_start, week_end } = snapshot.meta;
+
 
   const sidebar = (
     <nav className="flex h-full flex-col gap-1 p-3" aria-label="Main">
@@ -158,7 +162,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className="truncate text-ink-2">
               Week {dateLabel(week_start).slice(4)} – {dateLabel(week_end).slice(4)} 2026
             </span>
-            <Badge tone="warn" className="ml-1">Sample data</Badge>
+            {source === "live" ? (
+              <Badge tone="good" className="ml-1" title="Numbers come from the Signal backend">Live data</Badge>
+            ) : (
+              <Badge tone="warn" className="ml-1" title="The backend could not be reached, so the saved copy is shown">
+                Saved copy · backend offline
+              </Badge>
+            )}
           </div>
           <div className="ml-auto flex items-center gap-2">
             <Segmented value={shift} onChange={setShift} options={SHIFTS} size="sm" ariaLabel="Shift filter" />

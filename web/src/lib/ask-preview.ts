@@ -30,7 +30,12 @@ export interface Answer {
   text: string[];
   facts?: { label: string; value: string }[];
   sources: Source[];
-  mode: "preview" | "not_connected";
+  /** How the answer was produced: by the backend (ai, fallback, no_data) or in the browser */
+  mode: "ai" | "fallback" | "no_data" | "preview" | "not_connected" | "offline";
+  /** Backend answers only */
+  numbersChecked?: number;
+  seconds?: number;
+  notes?: string[];
 }
 
 function faultPhrase(code: string) {

@@ -3,13 +3,18 @@
 import Link from "next/link";
 import { ArrowRight, Radar } from "lucide-react";
 import { DowntimePareto, OeeHeatmap, OutputByDay } from "@/components/charts";
+import { Fragment, useState } from "react";
+import { DrillDown } from "@/components/drill-down";
 import { EventsList } from "@/components/events-list";
 import { KpiCard } from "@/components/kpi-card";
 import { Card, CardHeader, PageHeader } from "@/components/ui";
 import { dateTimeLabel, KPI_DEFS, num, pct, snapshot } from "@/lib/data";
+import { drillKpi, eventShift } from "@/lib/drill";
 import { useSession } from "@/lib/session";
 
 export default function DashboardPage() {
+  // The KPI whose drill-down is open under the KPI cards.
+  const [openKpi, setOpenKpi] = useState<string | null>(null);
   const { shift } = useSession();
   const k = snapshot.plant[shift];
   const shiftLabel = shift === "all" ? "all shifts" : `shift ${shift}`;
@@ -26,10 +31,7 @@ export default function DashboardPage() {
   const events =
     shift === "all"
       ? snapshot.events
-      : snapshot.events.filter((e) => {
-          const hour = Number(e.at.slice(11, 13));
-          return shift === "1" ? hour < 14 : hour >= 14;
-        });
+      : snapshot.events.filter((e) => eventShift(e) === shift);
 
   return (
     <div className="space-y-6">
@@ -60,21 +62,42 @@ export default function DashboardPage() {
         </Link>
       )}
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Key performance indicators">
+      {/* grid-flow-row-dense: the full-width drill-down sits right under the row of the card that was
+          clicked, and the cards after it fill that row first. */}
+      <section
+        className="grid grid-flow-row-dense grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        aria-label="Key performance indicators"
+      >
         {KPI_DEFS.map((def) => (
-          <KpiCard key={def.key} def={def} kpis={k} trend={trendFor(def.key)} />
+          <Fragment key={def.key}>
+          <KpiCard
+            def={def}
+            kpis={k}
+            trend={trendFor(def.key)}
+            open={openKpi === def.key}
+            onDrill={() => setOpenKpi(openKpi === def.key ? null : def.key)}
+          />
+          {openKpi === def.key && (
+            <DrillDown
+              key={def.key}
+              className="col-span-full"
+              node={drillKpi(def.key, shift)}
+              onClose={() => setOpenKpi(null)}
+            />
+          )}
+          </Fragment>
         ))}
       </section>
 
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-5">
         <Card className="xl:col-span-3">
-          <CardHeader title="OEE by cell and day" subtitle="Click a cell to see its hours, stops and robots" />
+          <CardHeader title="OEE by cell and day" subtitle="Click any number or cell to drill down" />
           <div className="p-5 pt-3">
             <OeeHeatmap />
           </div>
         </Card>
         <Card className="xl:col-span-2">
-          <CardHeader title="Downtime by cause" subtitle={`Pareto of ${snapshot.plant.all.stops} cell stops this week`} />
+          <CardHeader title="Downtime by cause" subtitle={`Pareto of ${snapshot.plant.all.stops} cell stops this week · click a cause to drill down`} />
           <div className="px-5 pb-5 pt-4">
             <DowntimePareto />
           </div>
@@ -83,7 +106,7 @@ export default function DashboardPage() {
 
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-5">
         <Card className="xl:col-span-3">
-          <CardHeader title="Output vs plan" subtitle={`Final good units per day, ${shiftLabel}`} />
+          <CardHeader title="Output vs plan" subtitle={`Final good units per day, ${shiftLabel} · click a day to drill down`} />
           <div className="px-3 pb-4 pt-2">
             <OutputByDay shift={shift} />
           </div>

@@ -34,6 +34,7 @@ The login screen is a preview: pick Plant Manager, Cell Operator or Data Admin a
 
 ## Notes
 
-- All numbers come from `src/data/snapshot.json` (built by `../data/build_snapshot.py` from the BIW workbook).
-- Ask Signal answers KPI, downtime, scrap, output and repair-time questions and the four documented events from real records. Other questions show a clear "AI engine connects in the next stage" reply. The Bedrock-backed engine replaces `src/lib/ask-preview.ts` in the backend stage.
+- **Start the backend first** (see `../backend/README.md`). Every `/api/...` request from the browser goes to this website, which passes it on to the backend at `http://127.0.0.1:8000` (set `SIGNAL_API_URL` to change that). The browser never sees AWS keys.
+- When the website opens it loads all numbers from `GET /api/snapshot` (`src/lib/live-data.tsx`). If the backend cannot be reached it shows the saved copy, `src/data/snapshot.json`, and the header says "Saved copy · backend offline".
+- Ask Signal sends each question to `POST /api/ask` (`src/lib/ask-api.ts`): SQL finds the facts, the AI explains them, and every number is checked. Each answer says how it was made ("Written by AI · N numbers checked"). If the backend is off, the built-in preview in `src/lib/ask-preview.ts` answers instead and says so.
 - `AGENTS.md` is written by Next.js for coding assistants; leave it in place.

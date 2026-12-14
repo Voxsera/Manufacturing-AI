@@ -1,14 +1,18 @@
 "use client";
 
 /**
- * Preview session: role, shift filter and theme, kept in the browser.
- * In the backend stage the role comes from the signed-in user instead.
+ * Session: who is signed in, their role, the shift filter and the theme.
+ *
+ * With Cognito sign-in on, the role comes from the signed-in person's group (lib/auth.ts).
+ * In preview mode (sign-in off on the backend), the role is picked on the login page.
  */
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
 import type { ShiftFilter } from "@/lib/data";
+import { clearTokens, currentUser, type Role } from "@/lib/auth";
+import { emit, subscribe } from "@/lib/store";
 import { safeStorage } from "@/lib/utils";
 
-export type Role = "manager" | "operator" | "admin";
+export type { Role };
 
 export const ROLE_LABEL: Record<Role, string> = {
   manager: "Manager",
@@ -22,19 +26,9 @@ export const DEMO_USERS: Record<Role, { name: string; email: string; title: stri
   admin: { name: "Data Admin", email: "admin@biw-works.demo", title: "IT and data owner" },
 };
 
-/* A tiny external store over localStorage, read with useSyncExternalStore. */
-const listeners = new Set<() => void>();
-function subscribe(cb: () => void) {
-  listeners.add(cb);
-  window.addEventListener("storage", cb);
-  return () => {
-    listeners.delete(cb);
-    window.removeEventListener("storage", cb);
-  };
-}
-const emit = () => listeners.forEach((l) => l());
-
 const readRole = (): Role | null => {
+  const u = currentUser();
+  if (u) return u.role; // signed in with Cognito: the group decides
   const r = safeStorage.get("signal.role");
   return r === "manager" || r === "operator" || r === "admin" ? r : null;
 };
@@ -49,6 +43,9 @@ interface SessionValue {
   /** False during server render and hydration, true once the browser state is readable */
   ready: boolean;
   role: Role | null;
+  /** Signed-in person (Cognito), or null in preview mode */
+  email: string | null;
+  name: string | null;
   shift: ShiftFilter;
   theme: "light" | "dark";
   signIn: (role: Role) => void;
@@ -63,6 +60,8 @@ const SessionContext = createContext<SessionValue | null>(null);
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const ready = useSyncExternalStore(subscribe, () => true, () => false);
   const role = useSyncExternalStore(subscribe, readRole, () => null);
+  const email = useSyncExternalStore(subscribe, () => currentUser()?.email ?? null, () => null);
+  const name = useSyncExternalStore(subscribe, () => currentUser()?.name ?? null, () => null);
   const shift = useSyncExternalStore(subscribe, readShift, () => "all" as ShiftFilter);
   const theme = useSyncExternalStore(subscribe, readTheme, () => "dark" as const);
 
@@ -73,6 +72,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(() => {
     safeStorage.remove("signal.role");
+    clearTokens();
     emit();
   }, []);
 
@@ -90,8 +90,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const toggleTheme = useCallback(() => setTheme(readTheme() === "dark" ? "light" : "dark"), [setTheme]);
 
   const value = useMemo(
-    () => ({ ready, role, shift, theme, signIn, signOut, setShift, toggleTheme, setTheme }),
-    [ready, role, shift, theme, signIn, signOut, setShift, toggleTheme, setTheme],
+    () => ({ ready, role, email, name, shift, theme, signIn, signOut, setShift, toggleTheme, setTheme }),
+    [ready, role, email, name, shift, theme, signIn, signOut, setShift, toggleTheme, setTheme],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

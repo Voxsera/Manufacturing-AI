@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signal system walkthrough</title>
+<meta name="claude:search" content="A walkthrough of the Signal manufacturing AI system: an architecture diagram of the website, backend, database and the AWS services it uses, a comparison of six AI models with bar charts, what happens on sign-in, dashboard load, an AI question and a data upload, every API call, a VS Code file tour and a meeting demo script. Dark page with yellow accents, like a technical briefing or system explainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F4F2EA,#0A0A0A);--ink:light-dark(#0A0A0A,#F4F2EA);--mut:light-dark(#5A584E,#B5B2A6);
+--card:light-dark(#FFFFFF,#161614);--line:light-dark(#E2DFD3,#2A2A26);--y:#F1E500;
+--acc:light-dark(#0A0A0A,#F1E500);--chip:light-dark(#F1E500,#2B2A00);--chipink:light-dark(#0A0A0A,#F1E500)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Arial,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,5vw,52px);letter-spacing:-1.5px}
+h2{font-size:clamp(26px,3.4vw,36px);letter-spacing:-.8px;margin-bottom:10px}
+h3{font-size:19px;margin-bottom:8px}
+p{margin:0 0 12px;max-width:70ch}
+a{color:inherit}
+code{font:14px/1.4 ui-monospace,Consolas,monospace;background:var(--line);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.band+.band{border-top:1px solid var(--line)}
+.hero{background:#0A0A0A;color:#F4F2EA;background-image:radial-gradient(ellipse at 50% 120%,rgba(241,229,0,.32),rgba(10,10,10,0) 55%)}
+.hero .lead{font-size:18px;color:#B5B2A6;max-width:64ch}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:28px;font:700 14px "Space Grotesk",Arial,sans-serif;letter-spacing:3px;color:#F1E500}
+.brand img{width:34px;height:auto}
+.brand span{color:#8E8B80;font-weight:500;letter-spacing:2px}
+.keys{display:flex;flex-wrap:wrap;gap:12px 36px;margin:26px 0 6px}
+.keys div{font-size:14px;color:#B5B2A6}
+.keys b{display:block;font:700 30px "Space Grotesk",Arial,sans-serif;color:#F1E500;letter-spacing:-.5px}
+figure{margin:28px 0 0}
+.diagram{overflow-x:auto;background:#121210;border:1px solid #2A2A26;border-radius:20px;padding:12px}
+.diagram svg{display:block;width:100%;min-width:760px;height:auto}
+figcaption{font-size:14px;color:#B5B2A6;margin-top:10px;max-width:90ch}
+.note{border:1px solid #2A2A26;border-radius:14px;padding:12px 16px;margin-top:18px;font-size:15px;color:#D8D5C9}
+.note b{color:#F1E500}
+nav.scroll{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:6px;padding:10px max(5vw,16px);white-space:nowrap}
+nav.scroll a{text-decoration:none;font-weight:600;font-size:14px;padding:8px 12px;border-radius:999px;color:var(--mut)}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--chip);color:var(--chipink);outline:none}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+.card ol,.card ul{margin:0;padding-left:20px}
+.card li{margin-bottom:8px}
+.api{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);font-size:14px;color:var(--mut)}
+.tag{display:inline-block;background:var(--chip);color:var(--chipink);font-weight:700;font-size:13px;border-radius:7px;padding:2px 8px;margin-right:6px}
+.big{font:700 clamp(22px,2.6vw,28px)/1.2 "Space Grotesk",Arial,sans-serif;max-width:34ch;margin:6px 0 18px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td:first-child{font-weight:600}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--y);color:#0A0A0A;font:700 16px "Space Grotesk",Arial,sans-serif}
+.steps .t{font-weight:700}
+.steps .m{float:right;font-size:13px;color:var(--mut);margin-left:10px}
+.two{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.qa dt{font-weight:700;margin-top:14px}
+.qa dd{margin:4px 0 0;color:var(--mut)}
+.pipe{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+.pipe span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:600;font-size:14px}
+.pipe span b{color:var(--acc)}
+.charts{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));margin-top:20px}
+.unit{font:400 14px "DM Sans",Arial,sans-serif;color:var(--mut)}
+.bar{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 4.2em;gap:10px;align-items:center;font-size:14px;margin-top:8px}
+.bar .tr{background:var(--line);border-radius:6px;height:20px}
+.bar .f{height:100%;border-radius:6px;background:var(--mut);opacity:.55}
+.bar.win .f{background:var(--y);opacity:1;outline:1px solid light-dark(#0A0A0A,transparent)}
+.bar.win{font-weight:700}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums}
+.bar.na .v{color:var(--mut)}
+tr.win td{background:light-dark(#FFF9B0,#22210A)}
+.fine{font-size:14px;color:var(--mut);margin-top:10px}
+footer{font-size:14px;color:var(--mut)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-weight:400}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero" id="overview">
+<div class="wrap">
+  <div class="brand"><img src="voxsera-mark.png" alt="">VOXSERA <span>AI SOLUTIONS</span></div>
+  <h1>How Signal works, end to end</h1>
+  <p class="lead" style="margin-top:14px">Signal turns a plant's own records into checked KPIs and plain-English answers. The backend calculates every number with SQL. The AI only explains numbers that are already calculated, and every number it writes is checked against the records before anyone sees it.</p>
+  <div class="keys">
+    <div><b>188</b>plant tables loaded</div>
+    <div><b>36,097</b>records in the sample week</div>
+    <div><b>19</b>checks on every data load</div>
+    <div><b>3</b>AWS services</div>
+    <div><b>0</b>AWS keys in the browser</div>
+  </div>
+
+  <figure>
+    <div class="diagram">
+    <svg viewBox="0 0 1120 540" role="img" aria-label="The browser talks only to the Signal website and to Amazon Cognito for sign-in. The website passes API calls to the backend. The backend loads the plant data from Amazon S3 into DuckDB, calculates with SQL, checks sign-in tokens against Cognito, and sends calculated facts to Amazon Bedrock for a plain-English answer." font-family="DM Sans, Arial, sans-serif">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#B5B2A6"/></marker>
+        <marker id="ay" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#F1E500"/></marker>
+      </defs>
+      <!-- AWS cloud -->
+      <rect x="770" y="14" width="336" height="512" rx="22" fill="none" stroke="#F1E500" stroke-dasharray="6 6" stroke-opacity=".55"/>
+      <text x="790" y="42" fill="#F1E500" font-size="14" font-weight="700">AWS · demo account</text>
+
+      <!-- Browser -->
+      <rect x="20" y="214" width="180" height="104" rx="16" fill="#1E1E1B" stroke="#3A3A34"/>
+      <rect x="20" y="214" width="180" height="22" rx="10" fill="#2A2A26"/>
+      <circle cx="34" cy="225" r="4" fill="#8E8B80"/><circle cx="47" cy="225" r="4" fill="#8E8B80"/><circle cx="60" cy="225" r="4" fill="#8E8B80"/>
+      <text x="110" y="268" text-anchor="middle" fill="#F4F2EA" font-size="16" font-weight="700">Browser</text>
+      <text x="110" y="290" text-anchor="middle" fill="#B5B2A6" font-size="13">plant manager, admin</text>
+
+      <!-- Website -->
+      <rect x="270" y="214" width="190" height="104" rx="16" fill="#1E1E1B" stroke="#3A3A34"/>
+      <text x="365" y="250" text-anchor="middle" fill="#F4F2EA" font-size="16" font-weight="700">Signal website</text>
+      <text x="365" y="272" text-anchor="middle" fill="#B5B2A6" font-size="13">Next.js · port 3000</text>
+      <text x="365" y="292" text-anchor="middle" fill="#B5B2A6" font-size="13">screens + /api pass-through</text>
+
+      <!-- Backend -->
+      <rect x="530" y="196" width="200" height="140" rx="16" fill="#F1E500"/>
+      <text x="630" y="232" text-anchor="middle" fill="#0A0A0A" font-size="17" font-weight="700">Signal backend</text>
+      <text x="630" y="254" text-anchor="middle" fill="#1A1A00" font-size="13">FastAPI (Python) · port 8000</text>
+      <text x="630" y="280" text-anchor="middle" fill="#1A1A00" font-size="13">19 checks · KPI SQL</text>
+      <text x="630" y="298" text-anchor="middle" fill="#1A1A00" font-size="13">early warnings · Ask engine</text>
+      <text x="630" y="316" text-anchor="middle" fill="#1A1A00" font-size="13">sign-in check · uploads</text>
+
+      <!-- DuckDB -->
+      <path d="M560 420 v62 a70 14 0 0 0 140 0 v-62" fill="#1E1E1B" stroke="#3A3A34"/>
+      <ellipse cx="630" cy="420" rx="70" ry="14" fill="#2A2A26" stroke="#3A3A34"/>
+      <text x="630" y="458" text-anchor="middle" fill="#F4F2EA" font-size="15" font-weight="700">DuckDB</text>
+      <text x="630" y="478" text-anchor="middle" fill="#B5B2A6" font-size="12">188 tables, on the server</text>
+
+      <!-- Cognito -->
+      <rect x="800" y="62" width="280" height="110" rx="16" fill="#1E1E1B" stroke="#3A3A34"/>
+      <text x="820" y="92" fill="#F4F2EA" font-size="16" font-weight="700">Amazon Cognito</text>
+      <text x="820" y="114" fill="#B5B2A6" font-size="13">users, passwords, groups</text>
+      <text x="820" y="134" fill="#B5B2A6" font-size="13">admin · manager · operator</text>
+      <text x="820" y="158" fill="#F1E500" font-size="12" font-weight="700">Sydney</text>
+
+      <!-- S3 -->
+      <rect x="800" y="216" width="280" height="110" rx="16" fill="#1E1E1B" stroke="#3A3A34"/>
+      <text x="820" y="246" fill="#F4F2EA" font-size="16" font-weight="700">Amazon S3</text>
+      <text x="820" y="268" fill="#B5B2A6" font-size="13">live/plant-data.xlsx</text>
+      <text x="820" y="288" fill="#B5B2A6" font-size="13">private · encrypted · every version kept</text>
+      <text x="820" y="312" fill="#F1E500" font-size="12" font-weight="700">Sydney</text>
+
+      <!-- Bedrock -->
+      <rect x="800" y="374" width="280" height="122" rx="16" fill="#1E1E1B" stroke="#3A3A34"/>
+      <text x="820" y="404" fill="#F4F2EA" font-size="16" font-weight="700">Amazon Bedrock</text>
+      <text x="820" y="426" fill="#B5B2A6" font-size="13">Qwen3 32B (one setting)</text>
+      <text x="820" y="446" fill="#B5B2A6" font-size="13">writes the explanation only</text>
+      <text x="820" y="480" fill="#F1E500" font-size="12" font-weight="700">Oregon (us-west-2)</text>
+
+      <!-- Arrows -->
+      <path d="M110 214 V100 H796" fill="none" stroke="#F1E500" stroke-width="2" marker-end="url(#ay)"/>
+      <text x="130" y="92" fill="#F1E500" font-size="13" font-weight="700">1 · email + password → signed ID token</text>
+
+      <line x1="202" y1="266" x2="266" y2="266" stroke="#B5B2A6" stroke-width="2" marker-end="url(#ar)"/>
+      <text x="234" y="256" text-anchor="middle" fill="#B5B2A6" font-size="12">2 · pages</text>
+      <text x="234" y="288" text-anchor="middle" fill="#B5B2A6" font-size="12">+ token</text>
+
+      <line x1="462" y1="266" x2="526" y2="266" stroke="#B5B2A6" stroke-width="2" marker-end="url(#ar)"/>
+      <text x="494" y="256" text-anchor="middle" fill="#B5B2A6" font-size="12">3 · /api/…</text>
+
+      <path d="M690 196 V142 H796" fill="none" stroke="#B5B2A6" stroke-width="2" marker-end="url(#ar)"/>
+      <text x="700" y="134" fill="#B5B2A6" font-size="12">4 · checks token</text>
+      <text x="700" y="186" fill="#B5B2A6" font-size="12">(public keys)</text>
+
+      <line x1="732" y1="262" x2="796" y2="262" stroke="#B5B2A6" stroke-width="2" marker-start="url(#ar)" marker-end="url(#ar)"/>
+      <text x="764" y="252" text-anchor="middle" fill="#B5B2A6" font-size="12">5 · file</text>
+
+      <line x1="630" y1="338" x2="630" y2="402" stroke="#B5B2A6" stroke-width="2" marker-end="url(#ar)"/>
+      <text x="640" y="376" fill="#B5B2A6" font-size="12">6 · load + SQL</text>
+
+      <path d="M730 320 V434 H796" fill="none" stroke="#B5B2A6" stroke-width="2" marker-end="url(#ar)"/>
+      <text x="740" y="370" fill="#B5B2A6" font-size="12">7 · facts in,</text>
+      <text x="740" y="386" fill="#B5B2A6" font-size="12">words out</text>
+
+      <!-- No-go line -->
+      <text x="20" y="420" fill="#8E8B80" font-size="13">The browser never reaches S3, Bedrock or the</text>
+      <text x="20" y="438" fill="#8E8B80" font-size="13">database, and holds no AWS keys. The backend</text>
+      <text x="20" y="456" fill="#8E8B80" font-size="13">holds them, limited to one bucket and Bedrock.</text>
+    </svg>
+    </div>
+    <figcaption>Follow the numbers: 1 sign-in goes straight to Cognito; 2–3 every data request goes through the website to the backend; 4 the backend checks the sign-in token; 5 it keeps the plant file in S3; 6 it loads the data into DuckDB and calculates with SQL; 7 only for Ask Signal, it sends the calculated facts to Bedrock to be put into words.</figcaption>
+  </figure>
+  <p class="note"><b>Demo setup.</b> This runs on Voxsera's AWS account, with Cognito and S3 in Sydney and Bedrock in Oregon. Profexel's own setup will be built in Profexel's AWS account, in a US region, with Terraform.</p>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#journeys">What happens when</a>
+  <a href="#aws">AWS</a>
+  <a href="#frontend">Frontend</a>
+  <a href="#backend">Backend</a>
+  <a href="#models">AI model</a>
+  <a href="#api">API calls</a>
+  <a href="#vscode">VS Code tour</a>
+  <a href="#demo">Demo script</a>
+  <a href="#next">Next steps</a>
+</nav>
+
+<section class="band" id="journeys">
+<div class="wrap">
+  <h2>Four things a user does, and what happens behind each</h2>
+  <p class="big">Every screen and answer comes from four request paths.</p>
+  <div class="grid">
+    <article class="card">
+      <h3>Signing in</h3>
+      <ol>
+        <li>Signal shows its own sign-in form. The email and password go straight to Amazon Cognito, never to Signal's backend.</li>
+        <li>Cognito checks the password and returns a signed ID token, valid for an hour and renewed automatically. On first sign-in Cognito asks for a new password.</li>
+        <li>The token carries the person's email and group: admin, manager or operator. The website shows only the pages that role may see.</li>
+        <li>Every data request carries the token. The backend checks its signature against Cognito's public keys, plus who issued it and when it expires. No token gets 401; an account with no group gets 403.</li>
+      </ol>
+      <p class="api"><span class="tag">Calls</span>Cognito <code>InitiateAuth</code> (from the browser) · <code>GET /api/auth/config</code> · <code>GET /api/me</code></p>
+    </article>
+    <article class="card">
+      <h3>Opening the dashboard</h3>
+      <ol>
+        <li>The website makes one call, <code>GET /api/snapshot</code>, to its own <code>/api</code> address. The website server passes it on to the backend.</li>
+        <li>The backend answers with everything the screens show: plant KPIs per shift, each day, each cell, downtime by cause, events, early warnings and check results.</li>
+        <li>The header shows <b>Live data</b>. If the backend can't be reached, the website shows its saved copy and says so.</li>
+        <li>Drill-downs open in place: OEE splits into Availability × Performance × First-pass yield, then by cell and day, then one cell on one day, then the stop records with their IDs.</li>
+      </ol>
+      <p class="api"><span class="tag">Calls</span><code>GET /api/snapshot</code> · <code>GET /api/health</code></p>
+    </article>
+    <article class="card">
+      <h3>Asking Signal a question</h3>
+      <ol>
+        <li><b>Route.</b> Rules read the question ("why did C01 stop on Tuesday") and pick a fact query plus the cell, day and shift. If the rules find nothing, the AI picks from the same fixed list. The AI never writes SQL.</li>
+        <li><b>Facts.</b> SQL runs the query and collects the source records. Every number in the answer comes from here.</li>
+        <li><b>Explain.</b> Bedrock gets only those facts and writes a short answer in plain English.</li>
+        <li><b>Check.</b> Every number in the reply must appear in the facts. If one doesn't, the AI gets one retry; if it fails again, Signal shows its own template answer.</li>
+        <li><b>Sources.</b> Table names and record IDs are attached by the backend, never by the AI.</li>
+      </ol>
+      <p class="api"><span class="tag">Calls</span><code>POST /api/ask</code> → Bedrock <code>Converse</code></p>
+    </article>
+    <article class="card">
+      <h3>Uploading a new week of data</h3>
+      <ol>
+        <li>An admin opens Admin → Plant data and uploads a workbook (.xlsx).</li>
+        <li>The backend first checks that the file has every sheet Signal needs.</li>
+        <li>It loads every sheet into a fresh database file and runs the 19 checks. The live data is untouched while this runs.</li>
+        <li>If every check passes, the file is stored in S3 as the new live version and switched on, and every screen refreshes. If any check fails, the current data stays live, the admin sees which checks failed in plain words, and the file is kept under <code>rejected/</code>.</li>
+        <li>The upload log shows who uploaded what, when, and the result.</li>
+      </ol>
+      <p class="api"><span class="tag">Calls</span><code>POST /api/admin/upload</code> · <code>GET /api/admin/uploads</code> → S3 <code>PutObject</code>, <code>ListObjectVersions</code></p>
+    </article>
+  </div>
+</div>
+</section>
+
+<section class="band" id="aws">
+<div class="wrap">
+  <h2>AWS: three services and one locked-down user</h2>
+  <p>Signal uses only what it needs. Each service is set up so the plant data stays private and can't be erased.</p>
+  <div class="scroll">
+  <table class="stack">
+    <thead><tr><th>Service</th><th>What Signal uses it for</th><th>How it is set up</th><th>Region (demo)</th></tr></thead>
+    <tbody>
+      <tr><td>Amazon Cognito</td><td>Sign-in, passwords, password reset, roles</td><td>User pool with one app client (email + password, no client secret). Groups <code>admin</code>, <code>manager</code>, <code>operator</code> decide what each person sees.</td><td>Sydney</td></tr>
+      <tr><td>Amazon S3</td><td>The plant data file and its full history</td><td>Bucket <code>voxsera-signal-profexel-data</code>. Live file <code>live/plant-data.xlsx</code>, refused uploads under <code>rejected/</code>. Public access blocked, encrypted at rest, versioning on.</td><td>Sydney</td></tr>
+      <tr><td>Amazon Bedrock</td><td>Writing answers in plain English</td><td>Model Qwen3 32B, chosen after comparing 6 models on 11 test questions. Changing model is one line in the settings.</td><td>Oregon</td></tr>
+      <tr><td>IAM user <code>signal-dev</code></td><td>The backend's identity in AWS</td><td>Two policies only: <code>signal-bedrock-only</code> (call models) and <code>signal-s3-one-bucket</code> (read and add files in one bucket; no delete).</td><td>Global</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="grid" style="margin-top:20px">
+    <div class="card"><h3>No keys in the browser</h3><p>The website never talks to S3 or Bedrock. AWS keys live only on the server, in its AWS profile, and never in project files.</p></div>
+    <div class="card"><h3>Least privilege</h3><p>If the server's key ever leaked, it could call the AI models and read or add files in one bucket. Nothing else, and it can't delete anything.</p></div>
+    <div class="card"><h3>History can't be lost</h3><p>Every accepted file is kept as a version, and refused files are kept too. A bad week can be traced, and an older week restored.</p></div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="frontend">
+<div class="wrap">
+  <h2>Frontend: what each person sees</h2>
+  <p>Built with Next.js 16 and React 19, styled with Tailwind, charts with Recharts. Pages render in the browser from the backend's numbers; the website adds no numbers of its own.</p>
+  <div class="scroll">
+  <table class="stack">
+    <thead><tr><th>Page</th><th>Who sees it</th><th>What it shows</th></tr></thead>
+    <tbody>
+      <tr><td>Sign in</td><td>Everyone</td><td>Email and password (Cognito), first-time new password, forgot password with emailed code.</td></tr>
+      <tr><td>Dashboard</td><td>Manager, admin</td><td>Eight KPI cards with targets and trend, OEE heatmap by cell and day, downtime by cause, output against plan, recent events. Every number drills down in place.</td></tr>
+      <tr><td>Ask Signal</td><td>Everyone</td><td>Questions in plain English. Each answer shows its sources and how many numbers were checked against the records.</td></tr>
+      <tr><td>Cells</td><td>Everyone</td><td>The 10 cells and their week. Each cell page has hour-by-hour output, shifts, stops and its robots.</td></tr>
+      <tr><td>Early warnings</td><td>Manager, admin</td><td>Robots whose coolant flow or motor temperature moved far from the fleet's normal range, and how long before the next stop the warning came.</td></tr>
+      <tr><td>Documents</td><td>Everyone</td><td>Procedures, manuals and guides for the plant (listed in this version).</td></tr>
+      <tr><td>Admin</td><td>Admin</td><td>Plant data upload and log, the data vault (all 188 tables), the 19 checks, KPI formulas and targets, users.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+</section>
+
+<section class="band" id="backend">
+<div class="wrap">
+  <h2>Backend: where every number is made</h2>
+  <p>Python with FastAPI, DuckDB as the database, and boto3 to reach AWS.</p>
+  <div class="two">
+    <div>
+      <h3>When it starts</h3>
+      <ol class="steps">
+        <li><div><span class="t">Fetch the live file.</span> It checks S3 for the newest version of <code>live/plant-data.xlsx</code> and downloads it only if it changed. If S3 can't be reached, it keeps using the last copy.</div></li>
+        <li><div><span class="t">Load.</span> All 188 sheets go into a DuckDB database file on the server.</div></li>
+        <li><div><span class="t">Check.</span> 19 checks: unique IDs, links between tables, production totals, stops, gauges, inventory, staffing, timing and more. If any check fails, the load is refused and the last good data stays live.</div></li>
+        <li><div><span class="t">Calculate.</span> OEE, availability, performance, first-pass yield, plan attainment, scrap, downtime and MTTR, in SQL, for the plant, each day, shift and cell.</div></li>
+        <li><div><span class="t">Early warnings.</span> Each robot reading is compared with the fleet's average; readings more than 2.5 standard deviations away are flagged. Plain statistics in SQL, no machine-learning model.</div></li>
+      </ol>
+    </div>
+    <div>
+      <h3>The rules the AI works under</h3>
+      <div class="pipe"><span><b>Route</b> rules first</span><span><b>Facts</b> from SQL</span><span><b>Explain</b> Bedrock</span><span><b>Check</b> every number</span><span><b>Sources</b> from SQL</span></div>
+      <ul style="padding-left:20px">
+        <li>Use only the facts provided. Never calculate, estimate, convert or invent numbers.</li>
+        <li>Every number, time and date written must appear in the facts.</li>
+        <li>If the facts don't answer the question, say so instead of guessing.</li>
+        <li>The number check allows rounding (86.9 written as 87) but not new numbers. Small counts like "3" must match exactly.</li>
+      </ul>
+      <div class="card" style="margin-top:16px">
+        <h3>Measured on 11 test questions</h3>
+        <p style="margin:0">Qwen3 32B: 10 of 11 right, every AI reply passed the number check first time, about 0.8 s per answer and about $0.00013 per answer. <a href="#models">See how it compares with five other models.</a></p>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="models">
+<div class="wrap">
+  <h2>Why Qwen3 32B: six models, same 11 questions</h2>
+  <p class="big">Qwen3 32B was the fastest model tested, and every answer it wrote passed the number check first time, at about 1.3 hundredths of a cent per answer.</p>
+  <p>We ran the same 11 plant questions through six models on Amazon Bedrock, with the same facts for each. An answer counts as right only if it contains the key numbers and the source record, and the right query was used. The full log, with every answer word for word, is in <code>backend/reports/model_comparison.md</code> (run on 14 Dec 2026).</p>
+
+  <div class="charts">
+    <div class="card"><h3>Right answers <span class="unit">out of 11</span></h3><div id="c-right"></div></div>
+    <div class="card"><h3>AI wording passed the number check first time</h3><div id="c-check"></div></div>
+    <div class="card"><h3>Median time per answer <span class="unit">seconds, shorter is better</span></h3><div id="c-time"></div></div>
+    <div class="card"><h3>Cost per answer <span class="unit">US cents, shorter is better</span></h3><div id="c-cost"></div></div>
+  </div>
+
+  <div class="scroll" style="margin-top:20px">
+  <table class="stack">
+    <thead><tr><th>Model</th><th>Right</th><th>Passed check first time</th><th>Median time</th><th>Slowest</th><th>Tokens per answer</th><th>Cost per answer</th></tr></thead>
+    <tbody id="mtable"></tbody>
+  </table>
+  </div>
+  <p class="fine">Cost uses on-demand Bedrock prices per million tokens: Qwen3 32B and Qwen3 Coder $0.15 in / $0.60 out, Gemma 3 12B $0.09 / $0.29, Gemma 3 27B $0.23 / $0.38. Prices for Qwen3 Next 80B and Amazon Ergo were not yet known, so their cost is blank.</p>
+
+  <div class="grid" style="margin-top:20px">
+    <div class="card"><h3>Why Qwen3 32B wins</h3><ul>
+      <li><b>Fastest:</b> 0.8 s median, and its slowest answer took 1.7 s. Gemma 3 27B took up to 5.9 s.</li>
+      <li><b>Most reliable wording:</b> 10 of 10 replies passed the number check first time, so the plain-English answer was shown every time.</li>
+      <li><b>Low cost:</b> about $0.00013 per answer, roughly 13 cents per 1,000 questions.</li>
+    </ul></div>
+    <div class="card"><h3>Its one "miss", explained</h3><p style="margin:0">On "What were the top causes of downtime this week?", Qwen3 32B gave the right causes with the right minutes (clamp fault 128 min, sensor fault 124, wire feed fault 66, 74% of the total). It left out the weekly total of 431 minutes, which the test required. No number was wrong.</p></div>
+    <div class="card"><h3>Why not the ones that scored 11 of 11</h3><p style="margin:0">Gemma 3 27B was correct every time but more than three times slower (2.6 s median) and cost more per answer. Qwen3 Next 80B was more than twice as slow and has no confirmed price yet. Both are one setting away if the client prefers them.</p></div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="api">
+<div class="wrap">
+  <h2>API calls</h2>
+  <p>Every call goes to the website's own <code>/api/…</code> address and is passed to the backend. All except the first two need a signed-in person. The backend's interactive list is at <code>http://localhost:8000/docs</code>.</p>
+  <div class="scroll">
+  <table class="stack">
+    <thead><tr><th>Call</th><th>Who</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>GET /api/health</code></td><td>Anyone</td><td>Status, load time, checks passed, active model, data source and version</td></tr>
+      <tr><td><code>GET /api/auth/config</code></td><td>Anyone</td><td>Tells the website whether sign-in is on and which Cognito pool to use (no secrets)</td></tr>
+      <tr><td><code>GET /api/me</code></td><td>Signed in</td><td>Who is signed in and their role</td></tr>
+      <tr><td><code>GET /api/snapshot</code></td><td>Signed in</td><td>Everything the screens show, in one response</td></tr>
+      <tr><td><code>GET /api/plant</code>, <code>/daily</code>, <code>/cells</code>, <code>/cells/{id}</code></td><td>Signed in</td><td>KPI blocks for the plant, each day, each cell</td></tr>
+      <tr><td><code>GET /api/kpis?cell=C01&amp;date=2026-09-01&amp;shift=1</code></td><td>Signed in</td><td>KPIs for any slice of cell, day and shift</td></tr>
+      <tr><td><code>GET /api/pareto</code>, <code>/events</code></td><td>Signed in</td><td>Downtime by cause; stops and other events</td></tr>
+      <tr><td><code>GET /api/early-warning</code></td><td>Signed in</td><td>Flagged robot readings and their lead time</td></tr>
+      <tr><td><code>GET /api/tables</code>, <code>/checks</code>, <code>/kpi-definitions</code></td><td>Signed in</td><td>Data vault, check results, KPI formulas and targets</td></tr>
+      <tr><td><code>GET /api/scenarios</code>, <code>/evidence/{id}</code></td><td>Signed in</td><td>The four documented plant events and their linked records</td></tr>
+      <tr><td><code>POST /api/ask</code></td><td>Signed in</td><td>Ask Signal: answer, key figures, sources, number-check result</td></tr>
+      <tr><td><code>POST /api/admin/upload</code></td><td>Admin</td><td>Upload a workbook; it goes live only if every check passes</td></tr>
+      <tr><td><code>GET /api/admin/uploads</code></td><td>Admin</td><td>The upload log: every upload, accepted or refused</td></tr>
+      <tr><td><code>POST /api/admin/reload</code></td><td>Admin</td><td>Re-read the live file and re-run all checks</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+</section>
+
+<section class="band" id="vscode">
+<div class="wrap">
+  <h2>VS Code tour: open these files in this order</h2>
+  <p>Press <code>Ctrl+P</code> in VS Code and type the file name to open it. Each line says what to point at.</p>
+  <ol class="steps">
+    <li><div><span class="m">overview</span><span class="t"><code>README.md</code></span> The stage table: what's done and what's next, and how to run it.</div></li>
+    <li><div><span class="m">settings</span><span class="t"><code>backend/.env.example</code></span> Every setting in one place. The AI model is one line: <code>SIGNAL_MODEL_ID</code>. Show this file, not <code>.env</code>.</div></li>
+    <li><div><span class="m">API</span><span class="t"><code>backend/signal_api/main.py</code></span> Every API call is listed here, top to bottom. Scroll to the end for the upload and upload-log calls.</div></li>
+    <li><div><span class="m">checks</span><span class="t"><code>backend/signal_api/checks.py</code></span> The 19 checks. The list near the end names them all.</div></li>
+    <li><div><span class="m">KPIs</span><span class="t"><code>backend/signal_api/kpis.py</code></span> The KPI formulas, written as SQL. This is where the numbers are made.</div></li>
+    <li><div><span class="m">AI</span><span class="t"><code>backend/signal_api/ask/engine.py</code></span> The five steps at the top, and the rules given to the AI just below them.</div></li>
+    <li><div><span class="m">fact check</span><span class="t"><code>backend/signal_api/ask/factcheck.py</code></span> How every number in a reply is checked against the facts.</div></li>
+    <li><div><span class="m">sign-in</span><span class="t"><code>backend/signal_api/auth.py</code></span> How the backend checks each sign-in token and reads the role.</div></li>
+    <li><div><span class="m">S3</span><span class="t"><code>backend/signal_api/storage.py</code></span> The bucket layout, the upload log, and the local copy of the live file.</div></li>
+    <li><div><span class="m">website</span><span class="t"><code>web/next.config.ts</code></span> The one rule that passes <code>/api/…</code> on to the backend, which is why the browser never needs AWS keys.</div></li>
+    <li><div><span class="m">website</span><span class="t"><code>web/src/lib/auth.ts</code></span> Sign-in from the browser to Cognito, and adding the token to every call.</div></li>
+    <li><div><span class="m">website</span><span class="t"><code>web/src/lib/drill.ts</code></span> What each number on the dashboard breaks down into.</div></li>
+    <li><div><span class="m">tests</span><span class="t"><code>backend/tests/</code></span> 74 automatic tests: KPIs, checks, Ask Signal, sign-in and uploads. Run with <code>uv run python -m pytest -q</code>.</div></li>
+  </ol>
+</div>
+</section>
+
+<section class="band" id="demo">
+<div class="wrap">
+  <h2>Demo script for the meeting (about 20 minutes)</h2>
+  <div class="two">
+    <div>
+      <h3>Before the call</h3>
+      <ul style="padding-left:20px">
+        <li>Start the backend and the website (two terminals in VS Code, as in the README). Wait for "Application startup complete" and "Ready".</li>
+        <li>Sign in at <code>http://localhost:3000</code> as admin. The header should say <b>Live data</b>.</li>
+        <li>Open AWS console tabs: Cognito users and groups, the S3 bucket's objects with <b>Show versions</b> on, IAM user <code>signal-dev</code>.</li>
+        <li>Have <code>BIW_One_Week_Data.xlsx</code> ready to upload.</li>
+        <li>Open this page on the diagram.</li>
+      </ul>
+      <h3 style="margin-top:24px">Questions they may ask</h3>
+      <dl class="qa">
+        <dt>Can the AI make up a number?</dt><dd>No. It only gets numbers SQL already calculated, and any number not found in those facts is caught before the answer is shown.</dd>
+        <dt>Where is our data?</dt><dd>In a private, encrypted S3 bucket with every version kept. In production that is Profexel's own AWS account, in a US region.</dd>
+        <dt>What if someone uploads a bad file?</dt><dd>It is refused, the old data stays live, and the admin sees which checks failed.</dd>
+        <dt>Can we change the AI model?</dt><dd>Yes, one setting. Six models were compared; the report is in the project.</dd>
+        <dt>Who can see what?</dt><dd>Roles come from Cognito groups. Operators don't see the dashboard or the admin pages; only admins can upload.</dd>
+      </dl>
+    </div>
+    <ol class="steps">
+      <li><div><span class="m">2 min</span><span class="t">The picture.</span> Walk the diagram above, numbers 1 to 7. The key line: SQL calculates, the AI only explains, every number is checked.</div></li>
+      <li><div><span class="m">2 min</span><span class="t">Sign-in and roles.</span> Show the Cognito tab: the users and the three groups. Point out that passwords never touch Signal's backend.</div></li>
+      <li><div><span class="m">4 min</span><span class="t">Dashboard and drill-down.</span> Click OEE, then Availability, then Clamp fault, then a cell, down to the stop records with their IDs.</div></li>
+      <li><div><span class="m">3 min</span><span class="t">Ask Signal.</span> Ask "Why did cell C01 stop on Tuesday?" Point at the sources and "numbers checked" under the answer.</div></li>
+      <li><div><span class="m">4 min</span><span class="t">Upload.</span> Admin → Plant data → upload the workbook. Watch it pass the checks, then show the log and the new version in the S3 tab.</div></li>
+      <li><div><span class="m">3 min</span><span class="t">Under the hood.</span> In VS Code: <code>main.py</code> for the API, <code>engine.py</code> for the AI rules, <code>factcheck.py</code> for the number check.</div></li>
+      <li><div><span class="m">2 min</span><span class="t">What's next.</span> Hosting, then the same setup in Profexel's own AWS account in a US region, built with Terraform.</div></li>
+    </ol>
+  </div>
+</div>
+</section>
+
+<section class="band" id="next">
+<div class="wrap">
+  <h2>Next steps</h2>
+  <div class="grid">
+    <div class="card"><h3>Put it online</h3><p>Host the website and the backend on AWS so the team can use Signal from anywhere, not just a laptop. This adds a monthly cost and will be agreed first.</p></div>
+    <div class="card"><h3>Move to Profexel's AWS account</h3><p>The same Cognito, S3, Bedrock and IAM setup, written as Terraform so it can be rebuilt exactly, in a US region. Profexel gets a step-by-step guide for their team.</p></div>
+    <div class="card"><h3>Running cost, roughly</h3><p>AI answers: about $0.00013 each (about 13 cents per 1,000 questions). File storage: a few cents a month. Sign-in: within Cognito's free tier for a team this size. Hosting is extra and will be quoted.</p></div>
+  </div>
+</div>
+</section>
+
+<footer class="band">
+<div class="wrap">Prepared by Voxsera AI Solutions for Profexel LLC. Figures from the sample BIW week (31 Aug – 6 Sep 2026) and the Signal test suite.</div>
+</footer>
+
+<script>
+{
+const M=[
+ {n:'Qwen3 32B',r:10,c:'10/10',cp:1,t:0.83,mx:1.7,tok:563,cost:0.013313,win:1},
+ {n:'Qwen3 Coder 30B',r:10,c:'9/10',cp:.9,t:1.1,mx:2.4,tok:663,cost:0.018},
+ {n:'Qwen3 Next 80B',r:11,c:'9/10',cp:.9,t:1.9,mx:3.5,tok:631,cost:null},
+ {n:'Gemma 3 12B',r:9,c:'10/10',cp:1,t:1.4,mx:1.8,tok:613,cost:0.008},
+ {n:'Gemma 3 27B',r:11,c:'9/10',cp:.9,t:2.6,mx:5.9,tok:679,cost:0.018},
+ {n:'Amazon Ergo 1.0',r:8,c:'8/8',cp:1,t:2.5,mx:3.2,tok:847,cost:null}
+];
+const bars=(id,val,max,fmt)=>{document.getElementById(id).innerHTML=M.map(m=>{const v=val(m);return '<div class="bar'+(m.win?' win':'')+(v==null?' na':'')+'"><span>'+m.n+'</span><div class="tr"><div class="f" style="width:'+(v==null?0:Math.max(2,v/max*100))+'%"></div></div><span class="v">'+(v==null?'unknown':fmt(v,m))+'</span></div>'}).join('')};
+bars('c-right',m=>m.r,11,v=>v+'/11');
+bars('c-check',m=>m.cp,1,(v,m)=>m.c);
+bars('c-time',m=>m.t,3,v=>v.toFixed(1)+' s');
+bars('c-cost',m=>m.cost,0.02,v=>v.toFixed(3)+'¢');
+document.getElementById('mtable').innerHTML=M.map(m=>'<tr'+(m.win?' class="win"':'')+'><td>'+m.n+(m.win?' (in use)':'')+'</td><td>'+m.r+'/11</td><td>'+m.c+'</td><td>'+m.t.toFixed(1)+' s</td><td>'+m.mx.toFixed(1)+' s</td><td>'+m.tok+'</td><td>'+(m.cost==null?'unknown':'$'+(m.cost/100).toFixed(5))+'</td></tr>').join('');
+}
+</script>
+</body>
+</html>
