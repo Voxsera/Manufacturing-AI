@@ -18,6 +18,7 @@ import {
   type EvidenceRecord,
   type Kpis,
 } from "@/lib/data";
+import type { ReportRef } from "@/lib/reports-api";
 
 export interface Source {
   table: string;
@@ -36,6 +37,19 @@ export interface Answer {
   numbersChecked?: number;
   seconds?: number;
   notes?: string[];
+  /** Set when the answer is a report that can be downloaded */
+  report?: ReportRef | null;
+  /** What the backend looked up (topic, cell, day, shift), sent back with the next question for follow-ups */
+  route?: AskRoute | null;
+}
+
+export interface AskRoute {
+  tool: string;
+  cell: string | null;
+  date: string | null;
+  shift: number | null;
+  reason: string | null;
+  asset: string | null;
 }
 
 function faultPhrase(code: string) {
@@ -272,6 +286,7 @@ export const SUGGESTIONS = [
   "What were the top causes of downtime this week?",
   "What was OEE for shift 2?",
   "What was the scrap rate for C05?",
+  "Make me the shift 1 report for Tuesday",
 ];
 
 export { dateTimeLabel };

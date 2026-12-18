@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, ChevronDown, Database, ShieldCheck } from "lucide-react";
 import { LogoMark } from "@/components/brand/logo";
-import { SUGGESTIONS, type Answer } from "@/lib/ask-preview";
+import { ReportDownloads } from "@/components/report-downloads";
+import { SUGGESTIONS, type Answer, type AskRoute } from "@/lib/ask-preview";
 import { answerLabel, askSignal } from "@/lib/ask-api";
 import { cn } from "@/lib/utils";
 
@@ -90,6 +91,7 @@ export default function AskPage() {
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const nextId = useRef(1);
+  const lastRoute = useRef<AskRoute | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => () => {
@@ -110,7 +112,9 @@ export default function AskPage() {
     setMessages((m) => [...m, userMsg, { id: botId, role: "assistant", text: "", pending: true }]);
 
     // The backend finds the facts, the AI explains them, and every number is checked.
-    const answer = await askSignal(q);
+    // The last answer's topic goes along, so "now for Thursday" is understood as a follow-up.
+    const answer = await askSignal(q, lastRoute.current);
+    if (answer.route) lastRoute.current = answer.route;
     const full = answer.text.join("\n\n");
     setMessages((m) => m.map((x) => (x.id === botId ? { ...x, text: full, answer, shown: 0, pending: false } : x)));
 
@@ -212,6 +216,15 @@ export default function AskPage() {
                                 <span className="num font-semibold text-ink">{f.value}</span>
                               </span>
                             ))}
+                          </div>
+                        )}
+                        {m.answer.report && (
+                          <div className="mt-3 rounded-lg border border-line bg-surface-2/60 p-3">
+                            <p className="mb-2 text-xs text-ink-2">
+                              <span className="font-medium text-ink">{m.answer.report.title}</span> · {m.answer.report.subject} ·{" "}
+                              {m.answer.report.period}
+                            </p>
+                            <ReportDownloads scope={m.answer.report.scope} filename={m.answer.report.filename} size="sm" />
                           </div>
                         )}
                         <Sources answer={m.answer} />

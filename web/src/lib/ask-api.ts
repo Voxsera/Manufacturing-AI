@@ -5,8 +5,11 @@
  * the AI's wording against those facts, and returns the answer with its sources. If the
  * backend cannot be reached, the built-in preview answers instead and says so.
  */
-import { askPreview, type Answer } from "@/lib/ask-preview";
-import { apiFetch } from "@/lib/auth";
+import { askPreview, type Answer, type AskRoute } from "@/lib/ask-preview";
+import { apiFetch, clearTokens } from "@/lib/auth";
+import { emit } from "@/lib/store";
+import { safeStorage } from "@/lib/utils";
+import type { ReportRef } from "@/lib/reports-api";
 
 interface BackendAnswer {
   text: string[];
@@ -17,15 +20,32 @@ interface BackendAnswer {
   fact_check: { passed: boolean; numbers_checked: number } | null;
   notes: string[];
   latency_ms: number;
+  report?: ReportRef | null;
+  route?: AskRoute & { router?: string };
 }
 
-export async function askSignal(question: string): Promise<Answer> {
+/**
+ * previous: what the last answer looked up, so a follow-up such as "now make one for Thursday"
+ * or "what about C05?" keeps the same topic.
+ */
+export async function askSignal(question: string, previous?: AskRoute | null): Promise<Answer> {
   try {
     const res = await apiFetch("/api/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify(previous ? { question, previous } : { question }),
     });
+    if (res.status === 401 || res.status === 403) {
+      // Not signed in (or the sign-in ended): never fall back to a preview answer; go back to sign-in.
+      safeStorage.remove("signal.role");
+      clearTokens();
+      setTimeout(emit, 2500);
+      return {
+        text: ["**You are not signed in.** Signal needs you to sign in again before it can answer. Taking you to the sign-in page…"],
+        sources: [],
+        mode: "no_data",
+      };
+    }
     if (!res.ok) throw new Error(`Ask answered ${res.status}`);
     const b = (await res.json()) as BackendAnswer;
     return {
@@ -36,6 +56,10 @@ export async function askSignal(question: string): Promise<Answer> {
       numbersChecked: b.fact_check?.numbers_checked ?? 0,
       seconds: b.latency_ms / 1000,
       notes: b.notes,
+      report: b.report ?? null,
+      route: b.route && b.route.tool !== "unsupported"
+        ? { tool: b.route.tool, cell: b.route.cell, date: b.route.date, shift: b.route.shift, reason: b.route.reason, asset: b.route.asset }
+        : null,
     };
   } catch {
     return { ...askPreview(question), mode: "offline" };

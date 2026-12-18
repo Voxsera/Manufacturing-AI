@@ -75,6 +75,21 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, role, email]);
 
+  useEffect(() => {
+    // Showing the saved copy because the backend was not reachable (for example it was still starting):
+    // keep checking every 10 seconds, and switch to live data (or to the sign-in page) once it answers.
+    if (source !== "saved") return;
+    const t = setInterval(() => {
+      fetch("/api/health", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((h: { status?: string } | null) => {
+          if (h?.status === "ok") void load();
+        })
+        .catch(() => {});
+    }, 10_000);
+    return () => clearInterval(t);
+  }, [source, load]);
+
   if (source === "loading") {
     return (
       <div className="grid min-h-screen place-items-center">
